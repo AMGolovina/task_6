@@ -1,10 +1,10 @@
 # Аналитический отчёт по заданию 6
 
-Проверки выполнялись последовательно. В таблице приведены результаты перед исправлениями на каждом этапе и после повторной локальной проверки файлов репозитория.
+Проверки выполнялись последовательно. В таблице приведены результаты до исправлений на каждом этапе и после исправлений в [GitHub Actions](static_analysis_report.md).
 
 | Проверка | До исправлений | После исправлений | Код возврата после |
 |---|---|---|---:|
-| Black | [12 файлов требуют форматирования, 1 ошибка разбора](analysis_logs/black_before.txt) | [17 files would be left unchanged](analysis_logs/black_after.txt) | 0 |
+| Black | [12 файлов требуют форматирования, 1 ошибка разбора](analysis_logs/black_before.txt) | [18 files would be left unchanged.](static_analysis_report.md) | 0 |
 | Flake8 | [53 замечания](analysis_logs/flake8_before.txt) | [Вывод пуст](analysis_logs/flake8_after.txt) | 0 |
 | Когнитивная сложность | [4 превышения порога 7](analysis_logs/complexity_before.txt) | [Вывод пуст](analysis_logs/complexity_after.txt) | 0 |
 | Pyrefly | [15 errors (1 warning)](analysis_logs/pyrefly_before.txt) | [0 errors](analysis_logs/pyrefly_after.txt) | 0 |
@@ -17,14 +17,11 @@
 
 При первом запуске `black --check --diff src tests` требовалось переформатировать 12 файлов. Ещё 4 файла проходили проверку, а `AccountManager.py` не разбирался из-за неверного отступа у метода `call_register`.
 
-Отступ исправлен вручную, чтобы восстановить структуру класса. Остальные замечания устранены автоформатированием. После изменения фикстуры системных тестов `TestServerClientSystem.py` был отформатирован повторно. Конфигурация Black осталась исходной.
-
-В репозитории Black проверяет также `vulture_whitelist.py`. При подготовке проекта из Git исключены каталоги `__pycache__`, включая находившийся там дополнительный `__init__.py`. Поэтому в репозитории проверяются 17 файлов. Файлы локальной базы `server/accounts.*` исключены из коммита, чтобы в CI сервер создавал чистую базу.
 
 ```text
 $ python -m black --check --diff src tests vulture_whitelist.py
 All done! ✨ 🍰 ✨
-17 files would be left unchanged.
+18 files would be left unchanged.
 ```
 
 ## 2. Flake8
@@ -126,7 +123,7 @@ All done! ✨ 🍰 ✨
 
 [Исходный запуск pytest](analysis_logs/pytest_before.txt) остановился при сборе тестов с четырьмя ошибками `IndentationError`. После исправления отступа тесты запускались, но при регистрации возникали [HTTP 403](analysis_logs/pytest_after_pyrefly.txt) и [HTTP 404](analysis_logs/pytest_after_vulture.txt). Чтобы исключить запрос до готовности маршрутов, фикстура ждёт сообщения сервера в журнале. Блок `finally` завершает процесс даже при ошибке теста. Если время ожидания завершения истекает, фикстура принудительно останавливает процесс.
 
-[Локальный прогон](analysis_logs/pytest_after_bandit.txt) с существующей базой завершился с результатом `71 passed in 1.96s`. При запуске на чистой базе в CI обнаружился отдельный граничный случай в `test_client_register_success`.
+[Локальный прогон](analysis_logs/pytest_after_bandit.txt) с существующей базой завершился с результатом `71 passed in 1.96s`. В более раннем запуске CI до исправления обработки сессии с номером `0` обнаружился отдельный граничный случай в `test_client_register_success`.
 
 ```text
 INCORRECT RESPONCE[SUCCEED[0]]
