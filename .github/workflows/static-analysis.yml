@@ -1,0 +1,97 @@
+
+name: Static Analysis and Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static-analysis:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install black flake8 flake8-cognitive-complexity pyrefly vulture bandit types-requests
+
+      - name: Run static analysis and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          REPORT="static_analysis_report.md"
+
+          echo "# Static Analysis Report" > "$REPORT"
+          echo "Date: $(date -u)" >> "$REPORT"
+          echo "Commit: $GITHUB_SHA" >> "$REPORT"
+
+          run_check() {
+            local name="$1"
+            shift
+
+            printf '\n## %s\n\n' "$name" >> "$REPORT"
+            printf '%s\n' '```text' >> "$REPORT"
+
+            if "$@" 2>&1 | tee -a "$REPORT"; then
+              printf '%s\n' '```' >> "$REPORT"
+              printf '\nResult: PASSED (exit code 0)\n' >> "$REPORT"
+            else
+              local status=$?
+              printf '%s\n' '```' >> "$REPORT"
+              printf '\nResult: FAILED (exit code %s)\n' "$status" >> "$REPORT"
+              return "$status"
+            fi
+          }
+
+          run_check "1. Black" \
+            python -m black --check --diff src tests vulture_whitelist.py
+
+          run_check "2. Flake8" \
+            python -m flake8 src --extend-ignore=E203,CCR001
+
+          run_check "3. Cognitive Complexity" \
+            python -m flake8 src --max-cognitive-complexity=7 --select=CCR001
+
+          run_check "4. Pyrefly" \
+            pyrefly check
+
+          run_check "5. Vulture" \
+            vulture src vulture_whitelist.py
+
+          run_check "6. Bandit" \
+            bandit -r src
+
+          run_check "7. Pytest" \
+            python -m pytest -v
+
+          printf '\n## Final result\n\nAll checks passed.\n' >> "$REPORT"
+
+      - name: Publish report
+        if: always() && hashFiles('static_analysis_report.md') != ''
+        run: cat static_analysis_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: always() && hashFiles('static_analysis_report.md') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: static-analysis-report
+          path: static_analysis_report.md
